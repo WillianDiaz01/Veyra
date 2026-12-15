@@ -1,14 +1,34 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 import Link from "next/link";
 
 export default function SignupPage() {
     const [showPassword, setShowPassword] = useState(false);
     const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+    const [confirmPasswordError, setConfirmPasswordError] = useState("");
+    const [formFeedback, setFormFeedback] = useState("");
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+
+    const formData = new FormData(event.currentTarget);
+    const password = formData.get("password");
+    const confirmPassword = formData.get("confirmPassword");
+
+    if (password !== confirmPassword) {
+      setConfirmPasswordError("Your passwords do not match.");
+      setFormFeedback("");
+      return;
+    }
+
+    setConfirmPasswordError("");
+    setFormFeedback("Account creation is not connected yet. No account has been created.");
+  }
+
   return (
     <main className="auth-page">
-      <section className="auth-container">
+      <section className="auth-container" aria-labelledby="signup-heading">
 
         <Link href="/" className="auth-brand">
           VEYRA <span>BY CHBW</span>
@@ -16,19 +36,21 @@ export default function SignupPage() {
 
         <div className="auth-heading">
           <p>YOUR CREATIVE SPACE STARTS HERE</p>
-          <h1>Create your account.</h1>
+          <h1 id="signup-heading">Create your account.</h1>
           <span>
             Join Veyra and give your creativity room to grow.
           </span>
         </div>
 
-        <form className="signup-form">
+        <form className="signup-form" onSubmit={handleSubmit}>
 
           <label>
             Full name
             <input
               type="text"
+              name="fullName"
               placeholder="Enter your full name"
+              autoComplete="name"
               required
             />
           </label>
@@ -37,18 +59,27 @@ export default function SignupPage() {
             Email address
             <input
               type="email"
+              name="email"
               placeholder="Enter your email"
+              autoComplete="email"
               required
             />
           </label>
 
-         <label>
-        Password
+         <div className="password-field">
+        <label htmlFor="signup-password">Password</label>
         <div className="password-wrapper">
             <input
+              id="signup-password"
               type={showPassword ? "text" : "password"}
+              name="password"
               placeholder="Create a password"
               autoComplete="new-password"
+              minLength={8}
+              onChange={() => {
+                setConfirmPasswordError("");
+                setFormFeedback("");
+              }}
               required
             />
 
@@ -72,15 +103,23 @@ export default function SignupPage() {
               )}
             </button>
         </div>
-        </label>
+        </div>
 
-        <label>
-        Confirm password
+        <div className="password-field">
+        <label htmlFor="signup-confirm-password">Confirm password</label>
         <div className="password-wrapper">
             <input
+              id="signup-confirm-password"
               type={showConfirmPassword ? "text" : "password"}
+              name="confirmPassword"
               placeholder="Confirm your password"
               autoComplete="new-password"
+              aria-invalid={Boolean(confirmPasswordError)}
+              aria-describedby={confirmPasswordError ? "signup-confirm-error" : undefined}
+              onChange={() => {
+                setConfirmPasswordError("");
+                setFormFeedback("");
+              }}
               required
             />
 
@@ -104,17 +143,32 @@ export default function SignupPage() {
               )}
             </button>
         </div>
-        </label>
+        {confirmPasswordError && (
+          <span className="auth-field-error" id="signup-confirm-error" role="alert">
+            {confirmPasswordError}
+          </span>
+        )}
+        </div>
 
          <button type="submit">
             Create account
          </button>
 
+         {formFeedback && (
+           <p className="auth-form-feedback" role="status" aria-live="polite">
+             {formFeedback}
+           </p>
+         )}
+
          <div className="auth-divider">
          <span>OR</span>
          </div>
 
-        <button type="button" className="google-button">
+        <button
+          type="button"
+          className="google-button"
+          onClick={() => setFormFeedback("Google sign-up is not connected yet.")}
+        >
           <svg
            width="19"
            height="19"

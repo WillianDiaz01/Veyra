@@ -5,9 +5,11 @@ import Link from "next/link";
 
 export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
+  const [formFeedback, setFormFeedback] = useState("");
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    setFormFeedback("Sign-in is not connected yet. You have not been logged in.");
   }
 
   return (
@@ -34,10 +36,11 @@ export default function LoginPage() {
             />
           </label>
 
-          <label>
-            Password
+          <div className="password-field">
+            <label htmlFor="login-password">Password</label>
             <div className="password-wrapper">
               <input
+                id="login-password"
                 type={showPassword ? "text" : "password"}
                 name="password"
                 placeholder="Enter your password"
@@ -64,7 +67,7 @@ export default function LoginPage() {
                 )}
               </button>
             </div>
-          </label>
+          </div>
 
           <div className="login-options">
             <Link href="/forgot-password" className="login-forgot">
@@ -74,11 +77,21 @@ export default function LoginPage() {
 
           <button type="submit">Log in</button>
 
+          {formFeedback && (
+            <p className="auth-form-feedback" role="status" aria-live="polite">
+              {formFeedback}
+            </p>
+          )}
+
           <div className="auth-divider" aria-label="or">
             <span>OR</span>
           </div>
 
-          <button type="button" className="google-button">
+          <button
+            type="button"
+            className="google-button"
+            onClick={() => setFormFeedback("Google sign-in is not connected yet.")}
+          >
             <svg width="19" height="19" viewBox="0 0 48 48" aria-hidden="true">
               <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" />
               <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.76 7.18l7.73 6C44.42 37.77 46.98 31.7 46.98 24.55z" />
