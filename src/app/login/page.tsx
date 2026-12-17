@@ -1,15 +1,85 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { Suspense, useActionState, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { createClient as createSupabaseBrowserClient } from "../../lib/supabase/client";
+import { loginAction, type LoginActionState } from "./actions";
+
+const initialState: LoginActionState = {
+  status: "idle",
+  message: "",
+  fieldErrors: {},
+};
 
 export default function LoginPage() {
-  const [showPassword, setShowPassword] = useState(false);
-  const [formFeedback, setFormFeedback] = useState("");
+  return (
+    <Suspense fallback={<LoginPageFallback />}>
+      <LoginForm />
+    </Suspense>
+  );
+}
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setFormFeedback("Sign-in is not connected yet. You have not been logged in.");
+function LoginPageFallback() {
+  return (
+    <main className="auth-page">
+      <section className="auth-container" aria-busy="true">
+        <Link href="/" className="auth-brand">
+          VEYRA <span>BY CHBW</span>
+        </Link>
+        <div className="auth-heading">
+          <h1>Welcome back.</h1>
+          <span>Your creative space is waiting for you.</span>
+        </div>
+      </section>
+    </main>
+  );
+}
+
+function LoginForm() {
+  const [showPassword, setShowPassword] = useState(false);
+  const [googleFeedback, setGoogleFeedback] = useState("");
+  const [googlePending, setGooglePending] = useState(false);
+  const searchParams = useSearchParams();
+  const callbackFeedback =
+    searchParams.get("authError") === "callback"
+      ? "That confirmation link could not be verified. It may have expired; request a new one and try again."
+      : "";
+  const recoveryFeedback =
+    searchParams.get("authError") === "recovery"
+      ? "That password reset link is invalid or expired. Request a new reset link to continue."
+      : "";
+  const passwordUpdatedFeedback =
+    searchParams.get("passwordUpdated") === "1"
+      ? "Your password was updated. Log in with your new password."
+      : "";
+  const [state, formAction, pending] = useActionState(loginAction, initialState);
+
+  async function handleGoogleSignIn() {
+    if (pending || googlePending) return;
+
+    setGoogleFeedback("");
+    setGooglePending(true);
+
+    try {
+      const supabase = createSupabaseBrowserClient();
+      const { data, error } = await supabase.auth.signInWithOAuth({
+        provider: "google",
+        options: {
+          redirectTo: `${window.location.origin}/auth/callback`,
+          skipBrowserRedirect: true,
+        },
+      });
+
+      if (error || !data.url) {
+        throw new Error("Google OAuth could not be initialized");
+      }
+
+      window.location.assign(data.url);
+    } catch {
+      setGooglePending(false);
+      setGoogleFeedback("We couldn’t start Google sign-in. Please try again.");
+    }
   }
 
   return (
@@ -24,16 +94,24 @@ export default function LoginPage() {
           <span>Your creative space is waiting for you.</span>
         </div>
 
-        <form className="signup-form" onSubmit={handleSubmit}>
-          <label>
+        <form className="signup-form" action={formAction}>
+          <label htmlFor="login-email">
             Email address
             <input
+              id="login-email"
               type="email"
               name="email"
               placeholder="Enter your email"
               autoComplete="email"
               required
+              aria-invalid={Boolean(state.fieldErrors.email)}
+              aria-describedby={state.fieldErrors.email ? "login-email-error" : undefined}
             />
+            {state.fieldErrors.email && (
+              <span className="auth-field-error" id="login-email-error" role="alert">
+                {state.fieldErrors.email}
+              </span>
+            )}
           </label>
 
           <div className="password-field">
@@ -46,6 +124,10 @@ export default function LoginPage() {
                 placeholder="Enter your password"
                 autoComplete="current-password"
                 required
+                aria-invalid={Boolean(state.fieldErrors.password)}
+                aria-describedby={
+                  state.fieldErrors.password ? "login-password-error" : undefined
+                }
               />
               <button
                 type="button"
@@ -53,6 +135,7 @@ export default function LoginPage() {
                 onClick={() => setShowPassword((visible) => !visible)}
                 aria-label={showPassword ? "Hide password" : "Show password"}
                 aria-pressed={showPassword}
+                disabled={pending || googlePending}
               >
                 {showPassword ? (
                   <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -67,6 +150,11 @@ export default function LoginPage() {
                 )}
               </button>
             </div>
+            {state.fieldErrors.password && (
+              <span className="auth-field-error" id="login-password-error" role="alert">
+                {state.fieldErrors.password}
+              </span>
+            )}
           </div>
 
           <div className="login-options">
@@ -75,11 +163,49 @@ export default function LoginPage() {
             </Link>
           </div>
 
-          <button type="submit">Log in</button>
+          <button
+            type="submit"
+            disabled={pending || googlePending}
+            aria-busy={pending}
+          >
+            {pending ? "Logging in…" : "Log in"}
+          </button>
 
-          {formFeedback && (
-            <p className="auth-form-feedback" role="status" aria-live="polite">
-              {formFeedback}
+          {state.message && (
+            <p
+              className="auth-form-feedback auth-form-feedback-error"
+              role="alert"
+              aria-live="assertive"
+            >
+              {state.message}
+            </p>
+          )}
+          {callbackFeedback && (
+            <p className="auth-form-feedback auth-form-feedback-error" role="alert">
+              {callbackFeedback}
+            </p>
+          )}
+          {recoveryFeedback && (
+            <p className="auth-form-feedback auth-form-feedback-error" role="alert">
+              {recoveryFeedback} <Link href="/forgot-password">Forgot password?</Link>
+            </p>
+          )}
+          {passwordUpdatedFeedback && (
+            <p
+              className="auth-form-feedback auth-form-feedback-success"
+              role="status"
+              aria-live="polite"
+            >
+              {passwordUpdatedFeedback}
+            </p>
+          )}
+          {googleFeedback && (
+            <p
+              className="auth-form-feedback auth-form-feedback-error"
+              role="alert"
+              aria-live="assertive"
+            >
+              {googleFeedback}
             </p>
           )}
 
@@ -90,7 +216,9 @@ export default function LoginPage() {
           <button
             type="button"
             className="google-button"
-            onClick={() => setFormFeedback("Google sign-in is not connected yet.")}
+            onClick={handleGoogleSignIn}
+            disabled={pending || googlePending}
+            aria-busy={googlePending}
           >
             <svg width="19" height="19" viewBox="0 0 48 48" aria-hidden="true">
               <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" />
@@ -98,7 +226,7 @@ export default function LoginPage() {
               <path fill="#FBBC05" d="M10.53 28.59A14.4 14.4 0 019.75 24c0-1.59.27-3.13.76-4.59l-7.98-6.19A23.9 23.9 0 000 24c0 3.87.93 7.52 2.56 10.78l7.97-6.19z" />
               <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.91-5.8l-7.73-6c-2.15 1.45-4.92 2.3-8.18 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z" />
             </svg>
-            Continue with Google
+            {googlePending ? "Connecting to Google…" : "Continue with Google"}
           </button>
         </form>
 

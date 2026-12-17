@@ -2,13 +2,51 @@
 
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
+import { createClient as createSupabaseBrowserClient } from "../../lib/supabase/client";
 
 export default function ForgotPasswordPage() {
   const [submitted, setSubmitted] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState("");
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setSubmitted(true);
+
+    if (submitting) return;
+
+    const formData = new FormData(event.currentTarget);
+    const emailValue = formData.get("email");
+    const email = typeof emailValue === "string" ? emailValue.trim() : "";
+
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      setError("Enter a valid email address.");
+      return;
+    }
+
+    setError("");
+    setSubmitting(true);
+
+    try {
+      const supabase = createSupabaseBrowserClient();
+      const redirectTo = new URL("/auth/callback", window.location.origin);
+      redirectTo.searchParams.set("next", "/reset-password");
+
+      const { error: requestError } = await supabase.auth.resetPasswordForEmail(
+        email,
+        { redirectTo: redirectTo.toString() },
+      );
+
+      if (requestError) {
+        setError("We couldn’t process your request right now. Please try again.");
+        return;
+      }
+
+      setSubmitted(true);
+    } catch {
+      setError("We couldn’t process your request right now. Please try again.");
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   return (
@@ -26,10 +64,10 @@ export default function ForgotPasswordPage() {
               </svg>
             </div>
             <div className="auth-heading">
-              <h1 id="recovery-heading">Password recovery isn&apos;t available yet.</h1>
+              <h1 id="recovery-heading">Check your inbox.</h1>
               <span>
-                No reset email has been sent. Password recovery will be available
-                when account services are connected.
+                If an account exists for that email address, you&apos;ll receive
+                instructions to reset your password.
               </span>
             </div>
             <Link href="/login" className="recovery-login-link">
@@ -56,9 +94,18 @@ export default function ForgotPasswordPage() {
                   placeholder="Enter your email"
                   autoComplete="email"
                   required
+                  aria-invalid={Boolean(error)}
+                  aria-describedby={error ? "recovery-email-error" : undefined}
                 />
+                {error && (
+                  <span className="auth-field-error" id="recovery-email-error" role="alert">
+                    {error}
+                  </span>
+                )}
               </label>
-              <button type="submit">Send reset instructions</button>
+              <button type="submit" disabled={submitting} aria-busy={submitting}>
+                {submitting ? "Sending instructions…" : "Send reset instructions"}
+              </button>
             </form>
 
             <p className="auth-switch">

@@ -2,7 +2,33 @@ import Link from "next/link";
 import CurrentYear from "./components/CurrentYear";
 import Image from "next/image";
 import { Suspense } from "react";
-export default function Home() {
+import type { User } from "@supabase/supabase-js";
+import { createClient } from "../lib/supabase/server";
+import { logoutAction } from "./logout-action";
+
+type HomeProps = {
+  searchParams: Promise<{ logoutError?: string | string[] }>;
+};
+
+export const instant = false;
+
+function getDisplayName(user: User) {
+  const fullName = user.user_metadata?.full_name;
+  if (typeof fullName === "string" && fullName.trim()) return fullName.trim();
+
+  const emailName = user.email?.split("@")[0]?.trim();
+  return emailName || "Creator";
+}
+
+export default async function Home({ searchParams }: HomeProps) {
+  const supabase = await createClient();
+  const [{ data: { user } }, query] = await Promise.all([
+    supabase.auth.getUser(),
+    searchParams,
+  ]);
+  const displayName = user ? getDisplayName(user) : "";
+  const logoutFailed = query.logoutError === "1";
+
   return (
     <main>
       {/* NAVIGATION */}
@@ -25,14 +51,49 @@ export default function Home() {
         </nav>
 
         <div className="nav-actions">
-          <Link href="/login" className="login-link">
-            Log in
-          </Link>
-          <Link href="/signup" className="button button-dark">
-            Get started <span>↗</span>
-          </Link>
+          {user ? (
+            <>
+              <details className="account-menu">
+                <summary
+                  className="account-menu-trigger"
+                  aria-label={`Account menu for ${displayName}`}
+                >
+                  <span className="account-avatar" aria-hidden="true">
+                    {displayName.charAt(0).toUpperCase()}
+                  </span>
+                  <span className="account-menu-name">{displayName}</span>
+                  <span className="account-menu-caret" aria-hidden="true">⌄</span>
+                </summary>
+                <div className="account-menu-panel">
+                  <span className="account-menu-greeting">Signed in as</span>
+                  <span className="account-menu-fullname">{displayName}</span>
+                  <form action={logoutAction}>
+                    <button type="submit" className="account-menu-logout">Log out</button>
+                  </form>
+                </div>
+              </details>
+              <span className="button button-dark account-welcome">
+                Welcome, {displayName}
+              </span>
+            </>
+          ) : (
+            <>
+              <Link href="/login" className="login-link">
+                Log in
+              </Link>
+              <Link href="/signup" className="button button-dark">
+                Get started <span>↗</span>
+              </Link>
+            </>
+          )}
         </div>
       </header>
+
+      {logoutFailed && (
+        <p className="logout-feedback" role="alert">
+          We couldn&apos;t log you out. Please try again.
+        </p>
+      )}
 
       {/* HERO */}
       <section className="hero">
@@ -55,9 +116,11 @@ export default function Home() {
           </p>
 
           <div className="hero-actions">
-            <Link href="/signup" className="button button-purple">
-              Start creating <span>↗</span>
-            </Link>
+            {!user && (
+              <Link href="/signup" className="button button-purple">
+                Start creating <span>↗</span>
+              </Link>
+            )}
 
             <Link href="#features" className="text-link">
               Explore Veyra <span>↓</span>
@@ -299,9 +362,11 @@ export default function Home() {
           Give it a space to grow.
         </p>
 
-        <Link href="/signup" className="button button-light">
-          Get started with Veyra <span>↗</span>
-        </Link>
+        {!user && (
+          <Link href="/signup" className="button button-light">
+            Get started with Veyra <span>↗</span>
+          </Link>
+        )}
 
         <div className="community-decoration">✳</div>
       </section>
